@@ -6,6 +6,8 @@ import { appwriteConfig } from "@/lib/appwrite/config";
 import { Query, ID } from "node-appwrite";
 import { parseStringify } from "@/lib/utils";
 import { cookies } from "next/headers";
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { avatarPlaceholderUrl } from "@/constants";
 import { redirect } from "next/navigation";
 
@@ -95,25 +97,47 @@ export const verifySecret = async ({ accountId, password }: { accountId: string;
 };
 
 // 13. Function to fetch the currently logged-in user's full document data
-export const getCurrentUser = async () => {
-  try {
-    const { databases, account } = await createSessionClient();
-
-    const result = await account.get();
+// Speed: looking up the profile document is a separate network round trip (about 0.4s).
+// The result is cached for 60 seconds, keyed by the Appwrite account ID. That ID only
+// comes from a session Appwrite has just validated (account.get below), so one user can
+// never be served another user's cached profile. "Not found" throws so it is never cached.
+const getUserDocByAccountId = unstable_cache(
+  async (accountId: string) => {
+    const { databases } = await createAdminClient();
 
     const user = await databases.listDocuments(
       appwriteConfig.databaseId,
       appwriteConfig.usersCollectionId,
-      [Query.equal("accountId", result.$id)],
+      [Query.equal("accountId", accountId)],
     );
 
-    if (user.total <= 0) return null;
+    if (user.total <= 0) throw new Error("USER_DOC_NOT_FOUND");
 
-    return parseStringify(user.documents[0]);
+    return user.documents[0];
+  },
+  ["user-doc-by-account-id"],
+  { revalidate: 60, tags: ["user-doc"] },
+);
+
+// Speed: the layout, the page and getFiles all ask for the current user in the same
+// request. React's cache() makes them share one lookup instead of repeating it.
+const loadCurrentUser = cache(async () => {
+  try {
+    const { account } = await createSessionClient();
+
+    const result = await account.get();
+    const user = await getUserDocByAccountId(result.$id);
+
+    return parseStringify(user);
   } catch (error) {
-    console.log(error);
+    if (!(error instanceof Error && error.message === "USER_DOC_NOT_FOUND")) {
+      console.log(error);
+    }
+    return null;
   }
-};
+});
+
+export const getCurrentUser = async () => loadCurrentUser();
 
   // 17. Function to log out the currently logged-in user and delete session cookie
 export const signOutUser = async () => {

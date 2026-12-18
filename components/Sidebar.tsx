@@ -6,6 +6,7 @@ import { navItems } from "@/constants";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
+
 interface Props {
   fullName: string;
   avatar: string;
@@ -14,10 +15,15 @@ interface Props {
 
 const Sidebar = ({ fullName, avatar, email }: Props) => {
   const pathname = usePathname();
+ 
+
+
 
   return (
+    <>
+  
     <aside className="sidebar">
-      <Link href="/">
+      <Link  href="/"   >
         <Image
           src="/assets/icons/cclogo.svg"
           alt="logo"
@@ -38,7 +44,7 @@ const Sidebar = ({ fullName, avatar, email }: Props) => {
       <nav className="sidebar-nav">
         <ul className="flex flex-1 flex-col gap-6">
           {navItems.map(({ url, name, icon }) => (
-            <Link key={name} href={url} className="lg:w-full">
+            <Link key={name} href={url} className="lg:w-full"   >
               <li
                 className={cn(
                   "sidebar-nav-item",
@@ -84,6 +90,7 @@ const Sidebar = ({ fullName, avatar, email }: Props) => {
         </div>
       </div>
     </aside>
+    </>
   );
 };
 export default Sidebar;

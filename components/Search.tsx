@@ -25,7 +25,10 @@ const Search = () => {
       if (debouncedQuery.length === 0) {
         setResults([]);
         setOpen(false);
-        return router.push(path.replace(searchParams.toString(), ""));
+        // Only navigate if there is a ?query= in the URL to clear. Without this check,
+        // every first page load triggered a second, identical navigation.
+        if (searchQuery) router.push(path.replace(searchParams.toString(), ""));
+        return;
       }
 
       const files = await getFiles({ types: [], searchText: debouncedQuery });
